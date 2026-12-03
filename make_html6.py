@@ -1,9 +1,30 @@
+
 from pathlib import Path
 from html import escape
 import json
+import shutil
 from config import BASE_DIR, OUTPUT_DIR, CHARTS_DIR
 
+
 def generate(rows, stats, details):
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Копируем графики в папку сайта
+    site_charts_dir = OUTPUT_DIR / "charts"
+    site_charts_dir.mkdir(parents=True, exist_ok=True)
+
+    chart_files = [
+        "sources.png",
+        "years.png",
+        "filtering.png",
+        "full_text.png",
+    ]
+
+    for filename in chart_files:
+        source = CHARTS_DIR / filename
+        if source.exists():
+            shutil.copy2(source, site_charts_dir / filename)
+
     def table_rows():
         out = []
         for r in rows:
@@ -33,7 +54,14 @@ def generate(rows, stats, details):
         ("filtering.png", "Результаты фильтрации"),
         ("full_text.png", "Доступность полного текста"),
     ]:
-        chart_imgs += f"<figure><img src='../charts/{filename}' alt='{caption}'><figcaption>{caption}</figcaption></figure>"
+        chart_path = site_charts_dir / filename
+        if chart_path.exists():
+            chart_imgs += (
+                f"<figure><img src='charts/{filename}' "
+                f"alt='{caption}'><figcaption>{caption}</figcaption></figure>"
+            )
+        else:
+            chart_imgs += f"<p>График «{caption}» пока не сформирован.</p>"
 
     html = f"""<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -73,6 +101,7 @@ small{{color:#586579}} a{{color:#145da0}}
 <section><h2>6. Ограничения</h2><p>Результаты зависят от поисковых запросов, доступности API и открытых полных текстов. Наличие публикации в каталоге не является подтверждением клинической эффективности метода. Отбор и содержательная оценка должны выполняться исследователем.</p></section>
 <footer><small>Сформировано локальной программой Medical RAG Lab 6.</small></footer>
 </main></body></html>"""
+
     path = OUTPUT_DIR / "index.html"
     path.write_text(html, encoding="utf-8")
     return path
